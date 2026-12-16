@@ -83,3 +83,5 @@ def load_model(path="model.pt"):
     model = build_model(saved["name"], pretrained=False)
     model.load_state_dict(saved["weights"])
     return model.eval()
+
+
