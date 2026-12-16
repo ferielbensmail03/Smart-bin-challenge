@@ -11,3 +11,4 @@ venv/
 
 # system
 .DS_Store
+errors.csv
