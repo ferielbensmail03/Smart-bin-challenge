@@ -10,7 +10,7 @@ IMAGE_SIZE = 224
 
 # Our ideas (explained in the About tab of the app):
 DROPOUT = 0.3          # a dropout layer in the new head: fights overfitting with only 400 training images
-FREE_BLOCKS = 2        # the last 2 blocks of the backbone are trained too (fine-tuning), the rest stays frozen
+FREE_BLOCKS = 4        # the last 4 blocks of the backbone are trained too (fine-tuning), the rest stays frozen
 
 # What every image goes through before entering the network (validation, test, app).
 eval_transform = T.Compose([

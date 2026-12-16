@@ -1,6 +1,7 @@
 """Train the model and keep its best version in model.pt.    Run: python train.py"""
 import csv
 import random
+import sys
 import time
 
 import torch
@@ -13,10 +14,10 @@ from model import CLASSES, IMAGE_SIZE, build_model, eval_transform, head_of, loa
 
 # Your settings: change them, and write down what each change gives.
 MODEL = "efficientnet_b0"           # mobilenet_v3_small | resnet18 | efficientnet_b0
-EPOCHS = 15                         # more epochs: augmentation makes every epoch a little different
+EPOCHS = 25                         # more epochs: augmentation makes every epoch a little different
 BATCH_SIZE = 32
 LEARNING_RATE = 1e-3                # for the new head
-BACKBONE_LR = 1e-4                  # 10x smaller for the old (pretrained) layers: we adjust them, we don't erase them
+BACKBONE_LR = 3e-4                  # 3x smaller for the old (pretrained) layers: we adjust them, we don't erase them
 WEIGHT_DECAY = 1e-4
 LABEL_SMOOTHING = 0.1               # the model is never asked to be 100% sure: helps with ambiguous photos
 DEVICE = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
@@ -118,9 +119,13 @@ def report_errors(val_loader, path="errors.csv"):
     print(f"\nThe wrong photos are listed in {path}: open them, what do they have in common?")
 
 
-def main():
+def main(final=False):
+    """final=True (python train.py final): once the settings are chosen, train on ALL 500 images
+    (no validation, so we keep the model of the last epoch). 25% more images to learn from."""
     torch.manual_seed(0)
     train_loader, val_loader = make_loaders()
+    if final:
+        train_loader = DataLoader(ImageFolder("data/train", transform=train_transform), BATCH_SIZE, shuffle=True)
     model = build_model(MODEL).to(DEVICE)
 
     # Two learning rates: big for the new head, small for the pretrained layers we set free.
@@ -139,16 +144,23 @@ def main():
         start = time.time()
         loss = train_one_epoch(model, train_loader, optimizer, loss_fn)
         scheduler.step()
+        if final:
+            save_model(model, MODEL)
+            print(f"epoch {epoch}/{EPOCHS}  loss {loss:.3f}  (all 500 images, {time.time() - start:.0f} s)")
+            continue
         accuracy = evaluate(model, val_loader)
         kept = ""
         if accuracy > best:
             best, kept = accuracy, "  <- saved"
             save_model(model, MODEL)
         print(f"epoch {epoch}/{EPOCHS}  loss {loss:.3f}  validation accuracy {accuracy:.1%}  ({time.time() - start:.0f} s){kept}")
+    if final:
+        print("Final model trained on all 500 images, saved in model.pt. Now: streamlit run app.py")
+        return
     print(f"Best validation accuracy: {best:.1%}.")
     report_errors(val_loader)
     print("Now try it: streamlit run app.py")
 
 
 if __name__ == "__main__":
-    main()
+    main(final="final" in sys.argv)
